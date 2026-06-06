@@ -1,0 +1,6 @@
+{
+  "name": "Barber Control",
+  "description": "Controle de agendamentos, clientes, histórico de serviços e relatórios financeiros para barbearias.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
