@@ -148,6 +148,13 @@ class BarberViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    // Update appointment
+    fun updateAppointment(appointment: Appointment) {
+        viewModelScope.launch {
+            repository.updateAppointment(appointment)
+        }
+    }
+
     // Quick Action: Update Status (Scheduled -> Completed / Canceled)
     fun updateAppointmentStatus(id: Int, status: String) {
         viewModelScope.launch {

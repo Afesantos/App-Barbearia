@@ -30,6 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import com.example.data.Appointment
 import com.example.data.Client
 import com.example.ui.BarberViewModel
@@ -74,144 +78,258 @@ fun MainAppScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedClientForHistory by remember { mutableStateOf<Client?>(null) }
     var appointmentForPayment by remember { mutableStateOf<Appointment?>(null) }
+    var appointmentForReschedule by remember { mutableStateOf<Appointment?>(null) }
     var dialogInitialHour by remember { mutableStateOf("10") }
     var dialogInitialMinute by remember { mutableStateOf("00") }
     var showSettingsDialog by remember { mutableStateOf(false) }
 
-    Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("main_scaffold"),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = true,
+        drawerContent = {
+            ModalDrawerSheet {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.surface
+                                )
+                            )
+                        )
+                        .padding(vertical = 24.dp, horizontal = 20.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(
                             imageVector = Icons.Default.ContentCut,
-                            contentDescription = "Barber Logo",
+                            contentDescription = "Logo",
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(48.dp)
                         )
                         Text(
                             text = "Barber Control",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                letterSpacing = 2.sp
-                            )
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Gestão Operacional & Financeira",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                },
-                actions = {
-                    IconButton(
-                        onClick = { showSettingsDialog = true },
-                        modifier = Modifier.testTag("button_settings")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Configurações",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        },
-        bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp
-            ) {
-                NavigationBarItem(
-                    icon = { Icon(Icons.Default.Event, contentDescription = "Agenda") },
-                    label = { Text("Agenda") },
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                NavigationDrawerItem(
+                    icon = { Icon(Icons.Default.Home, contentDescription = "Dashboard") },
+                    label = { Text("Dashboard", fontWeight = FontWeight.SemiBold) },
                     selected = currentTab == 0,
-                    onClick = { viewModel.setTab(0) },
-                    modifier = Modifier.testTag("nav_agenda")
-                )
-                NavigationBarItem(
-                    icon = { Icon(Icons.Default.People, contentDescription = "Clientes") },
-                    label = { Text("Clientes") },
-                    selected = currentTab == 1,
-                    onClick = { viewModel.setTab(1) },
-                    modifier = Modifier.testTag("nav_clientes")
-                )
-                NavigationBarItem(
-                    icon = { Icon(Icons.Default.TrendingUp, contentDescription = "Financeiro") },
-                    label = { Text("Financeiro") },
-                    selected = currentTab == 2,
-                    onClick = { viewModel.setTab(2) },
-                    modifier = Modifier.testTag("nav_financeiro")
-                )
-            }
-        },
-        floatingActionButton = {
-            if (currentTab != 2) {
-                FloatingActionButton(
-                    onClick = { 
-                        dialogInitialHour = "10"
-                        dialogInitialMinute = "00"
-                        showAddDialog = true 
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        viewModel.setTab(0)
                     },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.testTag("fab_add_item")
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).testTag("nav_dashboard")
+                )
+
+                NavigationDrawerItem(
+                    icon = { Icon(Icons.Default.Event, contentDescription = "Agenda") },
+                    label = { Text("Agenda de Horários", fontWeight = FontWeight.SemiBold) },
+                    selected = currentTab == 1,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        viewModel.setTab(1)
+                    },
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).testTag("nav_agenda")
+                )
+
+                NavigationDrawerItem(
+                    icon = { Icon(Icons.Default.People, contentDescription = "Clientes") },
+                    label = { Text("Gestão de Clientes", fontWeight = FontWeight.SemiBold) },
+                    selected = currentTab == 2,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        viewModel.setTab(2)
+                    },
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).testTag("nav_clientes")
+                )
+
+                NavigationDrawerItem(
+                    icon = { Icon(Icons.Default.TrendingUp, contentDescription = "Financeiro") },
+                    label = { Text("Relatório Financeiro", fontWeight = FontWeight.SemiBold) },
+                    selected = currentTab == 3,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        viewModel.setTab(3)
+                    },
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).testTag("nav_financeiro")
+                )
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = if (currentTab == 0) Icons.Default.Add else Icons.Default.PersonAdd,
-                        contentDescription = "Adicionar"
+                    Text(
+                        text = "v1.2.0 • Premium Edition",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                     )
                 }
             }
         }
-    ) { innerPadding ->
-        Box(
+    ) {
+        Scaffold(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
-        ) {
-            when (currentTab) {
-                0 -> AgendaTab(
-                    viewModel = viewModel,
-                    selectedDate = selectedDate,
-                    activeAppointments = activeAppointmentsForDay,
-                    onOpenPayment = { appt -> appointmentForPayment = appt },
-                    onQuickSchedule = { date, hour ->
-                        dialogInitialHour = hour
-                        dialogInitialMinute = "00"
-                        viewModel.selectDate(date)
-                        showAddDialog = true
+                .testTag("main_scaffold"),
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ContentCut,
+                                contentDescription = "Barber Logo",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Text(
+                                text = "Barber Control",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    letterSpacing = 2.sp
+                                )
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = {
+                                scope.launch {
+                                    if (drawerState.isClosed) drawerState.open() else drawerState.close()
+                                }
+                            },
+                            modifier = Modifier.testTag("button_open_drawer")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Menu,
+                                contentDescription = "Menu Lateral",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = { showSettingsDialog = true },
+                            modifier = Modifier.testTag("button_settings")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Configurações",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    )
+                )
+            },
+            floatingActionButton = {
+                if (currentTab == 1 || currentTab == 2) {
+                    FloatingActionButton(
+                        onClick = { 
+                            dialogInitialHour = "10"
+                            dialogInitialMinute = "00"
+                            showAddDialog = true 
+                        },
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.testTag("fab_add_item")
+                    ) {
+                        Icon(
+                            imageVector = if (currentTab == 1) Icons.Default.Add else Icons.Default.PersonAdd,
+                            contentDescription = "Adicionar"
+                        )
                     }
-                )
-                1 -> ClientesTab(
-                    viewModel = viewModel,
-                    clients = allClients,
-                    appointments = allAppointments,
-                    onSelectClientHistory = { client -> selectedClientForHistory = client }
-                )
-                2 -> FinanceiroTab(
-                    viewModel = viewModel,
-                    appointments = allAppointments
-                )
+                }
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .background(MaterialTheme.colorScheme.background)
+            ) {
+                when (currentTab) {
+                    0 -> DashboardTab(
+                        viewModel = viewModel,
+                        clients = allClients,
+                        appointments = allAppointments,
+                        onQuickSchedule = {
+                            dialogInitialHour = "10"
+                            dialogInitialMinute = "00"
+                            showAddDialog = true
+                        },
+                        onOpenPayment = { appt -> appointmentForPayment = appt }
+                    )
+                    1 -> AgendaTab(
+                        viewModel = viewModel,
+                        selectedDate = selectedDate,
+                        activeAppointments = activeAppointmentsForDay,
+                        onOpenPayment = { appt -> appointmentForPayment = appt },
+                        onQuickSchedule = { date, hour ->
+                            dialogInitialHour = hour
+                            dialogInitialMinute = "00"
+                            viewModel.selectDate(date)
+                            showAddDialog = true
+                        },
+                        onRescheduleClick = { appt ->
+                            appointmentForReschedule = appt
+                        }
+                    )
+                    2 -> ClientesTab(
+                        viewModel = viewModel,
+                        clients = allClients,
+                        appointments = allAppointments,
+                        onSelectClientHistory = { client -> selectedClientForHistory = client }
+                    )
+                    3 -> FinanceiroTab(
+                        viewModel = viewModel,
+                        appointments = allAppointments
+                    )
+                }
             }
         }
     }
 
     // Modal: Novo Agendamento (Novo Cliente rápido acoplado)
-    if (showAddDialog) {
+    if (showAddDialog || appointmentForReschedule != null) {
         NewAppointmentDialog(
             viewModel = viewModel,
             clients = allClients,
             defaultDate = selectedDate,
             initialHour = dialogInitialHour,
             initialMinute = dialogInitialMinute,
-            onDismiss = { showAddDialog = false }
+            rescheduleFromAppointment = appointmentForReschedule,
+            onDismiss = { 
+                showAddDialog = false
+                appointmentForReschedule = null
+            }
         )
     }
 
@@ -253,7 +371,8 @@ fun AgendaTab(
     selectedDate: Calendar,
     activeAppointments: List<Appointment>,
     onOpenPayment: (Appointment) -> Unit,
-    onQuickSchedule: (Calendar, String) -> Unit
+    onQuickSchedule: (Calendar, String) -> Unit,
+    onRescheduleClick: (Appointment) -> Unit
 ) {
     var weekOffset by remember { mutableStateOf(0) }
     var calendarViewMode by remember { mutableStateOf(0) } // 0: Semana, 1: Mês
@@ -716,6 +835,9 @@ fun AgendaTab(
                             },
                             onDeleteClick = {
                                 viewModel.deleteAppointment(appt)
+                            },
+                            onRescheduleClick = {
+                                onRescheduleClick(appt)
                             }
                         )
                     }
@@ -798,6 +920,9 @@ fun AgendaTab(
                                         },
                                         onDeleteClick = {
                                             viewModel.deleteAppointment(appt)
+                                        },
+                                        onRescheduleClick = {
+                                            onRescheduleClick(appt)
                                         }
                                     )
                                 }
@@ -931,7 +1056,8 @@ fun AppointmentItemCard(
     onWhatsAppClick: () -> Unit,
     onStatusChange: (String) -> Unit,
     onPaymentClick: () -> Unit,
-    onDeleteClick: () -> Unit
+    onDeleteClick: () -> Unit,
+    onRescheduleClick: () -> Unit
 ) {
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale("pt", "BR")) }
 
@@ -1073,6 +1199,25 @@ fun AppointmentItemCard(
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(16.dp)
                         )
+                    }
+
+                    if (appointment.status == "Canceled") {
+                        IconButton(
+                            onClick = onRescheduleClick,
+                            colors = IconButtonDefaults.iconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer
+                            ),
+                            modifier = Modifier
+                                .size(36.dp)
+                                .testTag("btn_reschedule_${appointment.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Schedule,
+                                contentDescription = "Reagendar",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
 
@@ -1604,36 +1749,77 @@ fun NewAppointmentDialog(
     defaultDate: Calendar,
     initialHour: String = "10",
     initialMinute: String = "00",
+    rescheduleFromAppointment: Appointment? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val allAppointments by viewModel.allAppointments.collectAsState()
 
-    var searchClientQuery by remember { mutableStateOf("") }
-    var clientPhone by remember { mutableStateOf("") }
-    var selectedClient by remember { mutableStateOf<Client?>(null) }
-
-    var serviceType by remember { mutableStateOf("") }
-    var priceInput by remember { mutableStateOf("") }
-    var hourInput by remember { mutableStateOf(initialHour) }
-    var minuteInput by remember { mutableStateOf(initialMinute) }
-    var dayOffsetInput by remember { mutableStateOf(0) } // 0: Hoje, 1: Amanhã, 2: Depois de amanhã, -1: Outro
-    var selectedCalendarDate by remember {
+    var searchClientQuery by remember { mutableStateOf(rescheduleFromAppointment?.clientName ?: "") }
+    var clientPhone by remember { mutableStateOf(rescheduleFromAppointment?.clientPhone ?: "") }
+    var selectedClient by remember {
         mutableStateOf(
-            (defaultDate.clone() as Calendar)
+            rescheduleFromAppointment?.let { appt ->
+                clients.find { it.id == appt.clientId }
+            }
         )
-    }
-    var notesInput by remember { mutableStateOf("") }
-
-    val filteredDropdownClients = remember(clients, searchClientQuery) {
-        if (searchClientQuery.isEmpty()) emptyList()
-        else clients.filter { it.name.contains(searchClientQuery, ignoreCase = true) }
     }
 
     // Helper functions
     fun isSameDay(cal1: Calendar, cal2: Calendar): Boolean {
         return cal1.get(Calendar.YEAR) == cal2.get(Calendar.YEAR) &&
                cal1.get(Calendar.DAY_OF_YEAR) == cal2.get(Calendar.DAY_OF_YEAR)
+    }
+
+    val initialCal = remember {
+        if (rescheduleFromAppointment != null) {
+            Calendar.getInstance().apply { timeInMillis = rescheduleFromAppointment.dateTimeMillis }
+        } else {
+            defaultDate.clone() as Calendar
+        }
+    }
+    
+    val initialHrString = remember {
+        if (rescheduleFromAppointment != null) {
+            val cal = Calendar.getInstance().apply { timeInMillis = rescheduleFromAppointment.dateTimeMillis }
+            String.format("%02d", cal.get(Calendar.HOUR_OF_DAY))
+        } else {
+            initialHour
+        }
+    }
+
+    val initialMinString = remember {
+        if (rescheduleFromAppointment != null) {
+            val cal = Calendar.getInstance().apply { timeInMillis = rescheduleFromAppointment.dateTimeMillis }
+            String.format("%02d", cal.get(Calendar.MINUTE))
+        } else {
+            initialMinute
+        }
+    }
+
+    var serviceType by remember { mutableStateOf(rescheduleFromAppointment?.serviceType ?: "") }
+    var priceInput by remember { mutableStateOf(rescheduleFromAppointment?.price?.toString() ?: "") }
+    var hourInput by remember { mutableStateOf(initialHrString) }
+    var minuteInput by remember { mutableStateOf(initialMinString) }
+    var selectedCalendarDate by remember { mutableStateOf(initialCal) }
+    var dayOffsetInput by remember {
+        val offset = if (rescheduleFromAppointment != null) {
+            when {
+                isSameDay(initialCal, defaultDate) -> 0
+                isSameDay(initialCal, (defaultDate.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }) -> 1
+                isSameDay(initialCal, (defaultDate.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 2) }) -> 2
+                else -> -1
+            }
+        } else {
+            0
+        }
+        mutableStateOf(offset)
+    }
+    var notesInput by remember { mutableStateOf(rescheduleFromAppointment?.notes ?: "") }
+
+    val filteredDropdownClients = remember(clients, searchClientQuery) {
+        if (searchClientQuery.isEmpty()) emptyList()
+        else clients.filter { it.name.contains(searchClientQuery, ignoreCase = true) }
     }
 
     val showDatePicker = {
@@ -1692,7 +1878,7 @@ fun NewAppointmentDialog(
             }.timeInMillis
             
             allAppointments.find { appt ->
-                appt.status != "Canceled" && appt.dateTimeMillis == targetStart
+                appt.id != rescheduleFromAppointment?.id && appt.status != "Canceled" && appt.dateTimeMillis == targetStart
             }
         }
     }
@@ -1713,7 +1899,7 @@ fun NewAppointmentDialog(
             ) {
                 item {
                     Text(
-                        text = "Agendar Horário ✂️",
+                        text = if (rescheduleFromAppointment != null) "Reagendar Horário ✂️" else "Agendar Horário ✂️",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -2064,35 +2250,48 @@ fun NewAppointmentDialog(
                                     set(Calendar.MILLISECOND, 0)
                                 }
 
-                                // Quick profile registration workflow
-                                if (selectedClient != null) {
-                                    viewModel.scheduleAppointment(
-                                        clientId = selectedClient!!.id,
-                                        clientName = selectedClient!!.name,
-                                        clientPhone = clientPhone.ifBlank { selectedClient!!.phone },
+                                if (rescheduleFromAppointment != null) {
+                                    val updatedAppt = rescheduleFromAppointment.copy(
                                         dateTimeMillis = appointDate.timeInMillis,
                                         serviceType = serviceType.ifBlank { "Corte Geral" },
                                         price = rawPrice,
-                                        notes = notesInput
+                                        notes = notesInput,
+                                        status = "Scheduled",
+                                        paymentMethod = "Pendente"
                                     )
+                                    viewModel.updateAppointment(updatedAppt)
                                     onDismiss()
                                 } else {
-                                    viewModel.registerClient(
-                                        name = searchClientQuery,
-                                        phone = clientPhone.ifBlank { "11999999999" },
-                                        notes = "Cadastrado pelo agendador rápido"
-                                    ) { registered ->
+                                    // Quick profile registration workflow
+                                    if (selectedClient != null) {
                                         viewModel.scheduleAppointment(
-                                            clientId = registered.id,
-                                            clientName = registered.name,
-                                            clientPhone = registered.phone,
+                                            clientId = selectedClient!!.id,
+                                            clientName = selectedClient!!.name,
+                                            clientPhone = clientPhone.ifBlank { selectedClient!!.phone },
                                             dateTimeMillis = appointDate.timeInMillis,
                                             serviceType = serviceType.ifBlank { "Corte Geral" },
                                             price = rawPrice,
                                             notes = notesInput
                                         )
+                                        onDismiss()
+                                    } else {
+                                        viewModel.registerClient(
+                                            name = searchClientQuery,
+                                            phone = clientPhone.ifBlank { "11999999999" },
+                                            notes = "Cadastrado pelo agendador rápido"
+                                        ) { registered ->
+                                            viewModel.scheduleAppointment(
+                                                clientId = registered.id,
+                                                clientName = registered.name,
+                                                clientPhone = registered.phone,
+                                                dateTimeMillis = appointDate.timeInMillis,
+                                                serviceType = serviceType.ifBlank { "Corte Geral" },
+                                                price = rawPrice,
+                                                notes = notesInput
+                                            )
+                                        }
+                                        onDismiss()
                                     }
-                                    onDismiss()
                                 }
                             },
                             enabled = canSave,
@@ -2105,7 +2304,10 @@ fun NewAppointmentDialog(
                                 .testTag("btn_save_appointment"),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text("Agendar", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+                            Text(
+                                text = if (rescheduleFromAppointment != null) "Reagendar" else "Agendar",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+                            )
                         }
                     }
                 }
@@ -2754,5 +2956,524 @@ private fun formatPhoneDisplay(phone: String): String {
         "(${digits.substring(0, 2)}) ${digits.substring(2, 6)}-${digits.substring(6)}"
     } else {
         phone
+    }
+}
+
+// ---------------------- TAB 0: DASHBOARD (HOME SCREEN) ----------------------
+@Composable
+fun DashboardTab(
+    viewModel: BarberViewModel,
+    clients: List<Client>,
+    appointments: List<Appointment>,
+    onQuickSchedule: () -> Unit,
+    onOpenPayment: (Appointment) -> Unit
+) {
+    val todayCal = remember { Calendar.getInstance() }
+    val context = LocalContext.current
+    
+    // Greeting depending on time of day
+    val hourOfDay = todayCal.get(Calendar.HOUR_OF_DAY)
+    val greeting = when {
+        hourOfDay < 12 -> "Bom dia"
+        hourOfDay < 18 -> "Boa tarde"
+        else -> "Boa noite"
+    }
+
+    // Filter appointments for today
+    val todayAppointments = remember(appointments) {
+        appointments.filter { appt ->
+            val apptCal = Calendar.getInstance().apply { timeInMillis = appt.dateTimeMillis }
+            apptCal.get(Calendar.YEAR) == todayCal.get(Calendar.YEAR) &&
+                    apptCal.get(Calendar.DAY_OF_YEAR) == todayCal.get(Calendar.DAY_OF_YEAR)
+        }
+    }
+
+    // Calculations
+    val activeToday = todayAppointments.filter { it.status != "Canceled" }
+    val completedToday = todayAppointments.filter { it.status == "Completed" }
+    val scheduledToday = todayAppointments.filter { it.status == "Scheduled" }
+
+    val confirmedEarnings = completedToday.sumOf { it.price }
+    val projectedEarnings = scheduledToday.sumOf { it.price }
+
+    // Next Client (Scheduled and not passed time by more than 10 mins)
+    val nextAppointment = remember(todayAppointments) {
+        val nowMillis = System.currentTimeMillis()
+        todayAppointments
+            .filter { it.status == "Scheduled" && it.dateTimeMillis >= nowMillis - 10 * 60 * 1000 }
+            .minByOrNull { it.dateTimeMillis }
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // --- HEADER ---
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "$greeting, Profissional! 👋",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal),
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+                    )
+                    Text(
+                        text = "Barbeiro Principal",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    val sdf = remember { SimpleDateFormat("dd 'de' MMMM", Locale("pt", "BR")) }
+                    Text(
+                        text = sdf.format(todayCal.time),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
+        }
+
+        // --- KPI GRID (2x2) ---
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    KpiCard(
+                        title = "Agenda de Hoje",
+                        value = "${activeToday.size} agendados",
+                        icon = Icons.Default.Event,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                        modifier = Modifier.weight(1f)
+                    )
+                    KpiCard(
+                        title = "Total Clientes",
+                        value = "${clients.size} ativos",
+                        icon = Icons.Default.People,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    KpiCard(
+                        title = "Caixa Confirmado",
+                        value = String.format(Locale("pt", "BR"), "R$ %.2f", confirmedEarnings),
+                        icon = Icons.Default.MonetizationOn,
+                        containerColor = Color(0xFF3CD070).copy(alpha = 0.15f),
+                        contentColor = Color(0xFF2E8A4A),
+                        modifier = Modifier.weight(1f)
+                    )
+                    KpiCard(
+                        title = "Pendente Estimado",
+                        value = String.format(Locale("pt", "BR"), "R$ %.2f", projectedEarnings),
+                        icon = Icons.Default.Schedule,
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // --- NEXT APPOINTMENT / PRÓXIMO CLIENTE ---
+        item {
+            Text(
+                text = "Próximo Agendamento",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+
+        if (nextAppointment != null) {
+            item {
+                val formatTime = remember { SimpleDateFormat("HH:mm", Locale("pt", "BR")) }
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dashboard_next_card"),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f)),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Schedule,
+                                    contentDescription = "Horário",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = formatTime.format(Date(nextAppointment.dateTimeMillis)),
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = nextAppointment.serviceType,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .background(MaterialTheme.colorScheme.primary, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = nextAppointment.clientName.take(2).uppercase(),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                            }
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = nextAppointment.clientName,
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = formatPhoneDisplay(nextAppointment.clientPhone),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                )
+                            }
+
+                            Text(
+                                text = String.format(Locale("pt", "BR"), "R$ %.2f", nextAppointment.price),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        // Actions for next client
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    val intent = android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse("https://wa.me/55${nextAppointment.clientPhone}")
+                                    )
+                                    try {
+                                        context.startActivity(intent)
+                                    } catch (e: Exception) {
+                                        // fallback
+                                    }
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                                contentPadding = PaddingValues(horizontal = 4.dp)
+                            ) {
+                                Icon(Icons.Default.Send, contentDescription = "Zap", modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Lembrete Zap", fontSize = 11.sp)
+                            }
+
+                            Button(
+                                onClick = { onOpenPayment(nextAppointment) },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 4.dp)
+                            ) {
+                                Icon(Icons.Default.Check, contentDescription = "Concluir", modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Pagar e Encerrar", fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.CheckCircle,
+                                contentDescription = "Sem pendências",
+                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                                modifier = Modifier.size(36.dp)
+                            )
+                            Text(
+                                "Tudo em dia! Sem agendamentos pendentes por agora.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- QUICK ACTIONS SHORTCUTS ---
+        item {
+            Text(
+                text = "Atalhos Rápidos",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ShortcutButton(
+                    title = "Agendar",
+                    icon = Icons.Default.Add,
+                    onClick = onQuickSchedule,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.weight(1f)
+                )
+
+                ShortcutButton(
+                    title = "Ver Agenda",
+                    icon = Icons.Default.Event,
+                    onClick = { viewModel.setTab(1) },
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.weight(1f)
+                )
+
+                ShortcutButton(
+                    title = "Financeiro",
+                    icon = Icons.Default.TrendingUp,
+                    onClick = { viewModel.setTab(3) },
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // --- TODAY'S PENDING LIST ---
+        item {
+            Text(
+                text = "Mais Hoje (${scheduledToday.size} pendentes)",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+
+        if (scheduledToday.isEmpty()) {
+            item {
+                Text(
+                    text = "Nenhum outro compromisso pendente hoje.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+            }
+        } else {
+            items(scheduledToday) { appt ->
+                val formatTime = remember { SimpleDateFormat("HH:mm", Locale("pt", "BR")) }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = formatTime.format(Date(appt.dateTimeMillis)),
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Black),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Column {
+                                Text(
+                                    text = appt.clientName,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = appt.serviceType,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                                )
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = String.format(Locale("pt", "BR"), "R$ %.2f", appt.price),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            IconButton(
+                                onClick = { onOpenPayment(appt) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.CheckCircle,
+                                    contentDescription = "Marcar completo",
+                                    tint = Color(0xFF3CD070),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun KpiCard(
+    title: String,
+    value: String,
+    icon: ImageVector,
+    containerColor: Color,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .background(Color.White.copy(alpha = 0.4f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (contentColor == MaterialTheme.colorScheme.onSurface) MaterialTheme.colorScheme.primary else contentColor
+                )
+            }
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = contentColor.copy(alpha = 0.7f)
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    color = contentColor
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ShortcutButton(
+    title: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.clickable { onClick() },
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = contentColor,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = contentColor
+            )
+        }
     }
 }
